@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -16,24 +16,20 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { CardWrapper } from "@/components/auth/card-wrapper";
-
-const loginSchema = z.object({
-  userName: z.string().min(1, {
-    message: "Name is required.",
-  }),
-  email: z.string().min(1, {
-    message: "Email is required.",
-  }),
-  password: z.string().min(1, {
-    message: "Password is required.",
-  }),
-});
+import { FormError } from "@/components/form-error";
+import { FormSuccess } from "@/components/form-success";
+import { registerSchema } from "@/schemas";
+import { register } from "@/actions/register";
 
 export const RegisterForm = () => {
   const [type, setType] = useState<string>("password");
+  const [error, setError] = useState<string | undefined>("");
+  const [success, setSuccess] = useState<string | undefined>("");
 
-  const form = useForm<z.infer<typeof loginSchema>>({
-    resolver: zodResolver(loginSchema),
+  const [isPending, startTransition] = useTransition();
+
+  const form = useForm<z.infer<typeof registerSchema>>({
+    resolver: zodResolver(registerSchema),
     defaultValues: {
       userName: "",
       email: "",
@@ -51,8 +47,16 @@ export const RegisterForm = () => {
 
   const isPasswordVisible = type === "text";
 
-  function onSubmit(data: z.infer<typeof loginSchema>) {
-    console.log(data);
+  function onSubmit(data: z.infer<typeof registerSchema>) {
+    setError("");
+    setSuccess("");
+
+    startTransition(() => {
+      register(data).then((res) => {
+        setError(res.error);
+        setSuccess(res.success);
+      });
+    });
   }
 
   return (
@@ -80,6 +84,7 @@ export const RegisterForm = () => {
                     {...field}
                     autoComplete="off"
                     autoCapitalize="off"
+                    disabled={isPending}
                   />
                 </FormControl>
                 <FormMessage />
@@ -100,6 +105,7 @@ export const RegisterForm = () => {
                     {...field}
                     autoComplete="off"
                     autoCapitalize="off"
+                    disabled={isPending}
                   />
                 </FormControl>
                 <FormMessage />
@@ -121,11 +127,13 @@ export const RegisterForm = () => {
                       {...field}
                       autoComplete="off"
                       autoCapitalize="off"
+                      disabled={isPending}
                     />
                     <button
                       type="button"
                       className="absolute right-2 top-1 p-1 text-gray-400 hover:text-gray-500"
                       onClick={() => togglePasswordVisibility()}
+                      disabled={isPending}
                     >
                       {isPasswordVisible ? <EyeOff /> : <Eye />}
                     </button>
@@ -136,7 +144,14 @@ export const RegisterForm = () => {
             )}
           />
 
-          <Button type="submit" className="w-full cursor-pointer">
+          <FormError message={error} />
+          <FormSuccess message={success} />
+
+          <Button
+            type="submit"
+            className="w-full cursor-pointer"
+            disabled={isPending || !form.formState.isValid}
+          >
             Register
           </Button>
         </form>
